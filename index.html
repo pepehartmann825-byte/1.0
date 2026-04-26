@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comic App</title>
+
+<style>
+body{margin:0;font-family:Arial;background:#0d0d0d;color:white}
+.nav{display:flex;background:#111}
+.nav button{flex:1;padding:16px;border:none;background:none;color:#aaa}
+.nav button.active{color:#00ff99}
+.screen{display:none;padding:15px}
+.screen.active{display:block}
+.card{background:#161616;margin:10px;padding:14px;border-radius:14px;cursor:pointer}
+input{width:95%;padding:12px;margin:8px;border:none;border-radius:10px}
+button{padding:10px;margin:5px;border:none;border-radius:8px;background:#1f1f1f;color:white}
+#admin{display:none}
+#detail{position:fixed;top:0;left:0;width:100%;height:100%;background:#0d0d0d;display:none;overflow:auto}
+#detailBox{max-width:600px;margin:auto;padding:20px;background:#161616}
+</style>
+</head>
+
+<body>
+
+<div class="nav">
+<button onclick="tab('home',this)" class="active">🏠</button>
+<button onclick="tab('collection',this)">📚</button>
+<button onclick="tab('profile',this)">👤</button>
+</div>
+
+<div id="home" class="screen active">
+<h2>Feed</h2>
+<div id="feed"></div>
+</div>
+
+<div id="collection" class="screen">
+<h2>Sammlung</h2>
+<div id="collectionList"></div>
+</div>
+
+<div id="profile" class="screen">
+<h2>Login</h2>
+<button onclick="login()">🔐 Google Login</button>
+<p id="status">Offline</p>
+
+<div id="admin">
+<h3>Admin Panel</h3>
+<input id="title" placeholder="Titel">
+<input id="pages" placeholder="Seiten">
+<button onclick="addComic()">Posten</button>
+</div>
+</div>
+
+<div id="detail">
+<div id="detailBox"></div>
+</div>
+
+<script type="module">
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {
+getFirestore, collection, getDocs, addDoc
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+import {
+getAuth, signInWithPopup, GoogleAuthProvider
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+const firebaseConfig = {
+apiKey: "YOUR_API_KEY",
+authDomain: "comic-tracker-11dce.firebaseapp.com",
+projectId: "comic-tracker-11dce",
+storageBucket: "comic-tracker-11dce.firebasestorage.app",
+messagingSenderId: "353269603215",
+appId: "1:353269603215:web:6594986b906d838f0149fa"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+const auth = getAuth();
+const provider = new GoogleAuthProvider();
+
+let user=null;
+let comics=[];
+
+const ADMIN="pepehartmann825@gmail.com";
+
+/* NAV */
+window.tab=(id,btn)=>{
+document.querySelectorAll(".screen").forEach(e=>e.classList.remove("active"));
+document.getElementById(id).classList.add("active");
+
+document.querySelectorAll(".nav button").forEach(b=>b.classList.remove("active"));
+btn.classList.add("active");
+}
+
+/* LOGIN */
+window.login=async()=>{
+try{
+console.log("LOGIN CLICKED");
+
+const res=await signInWithPopup(auth,provider);
+user=res.user.email;
+
+document.getElementById("status").innerText="👤 "+user;
+
+if(user===ADMIN){
+document.getElementById("admin").style.display="block";
+}
+
+load();
+}catch(e){
+alert("Login Fehler: "+e.message);
+console.log(e);
+}
+}
+
+/* ADD */
+window.addComic=async()=>{
+if(user!==ADMIN)return;
+
+let t=document.getElementById("title").value;
+let p=parseInt(document.getElementById("pages").value);
+
+await addDoc(collection(db,"comics"),{
+title:t,
+pages:p
+});
+
+load();
+}
+
+/* LOAD */
+async function load(){
+let snap=await getDocs(collection(db,"comics"));
+comics=[];
+snap.forEach(d=>comics.push(d.data()));
+
+render();
+}
+
+/* RENDER */
+function render(){
+let feed=document.getElementById("feed");
+feed.innerHTML="";
+
+comics.forEach(c=>{
+feed.innerHTML+=`
+<div class="card">
+<h3>${c.title}</h3>
+<p>${c.pages} Seiten</p>
+</div>`;
+});
+
+document.getElementById("collectionList").innerHTML=
+comics.map(c=>`<div class="card">${c.title}</div>`).join("");
+}
+
+load();
+
+</script>
+
+</body>
+</html>
